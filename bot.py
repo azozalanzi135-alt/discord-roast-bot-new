@@ -1,6 +1,5 @@
 
 import os
-import random
 import asyncio
 import discord
 from google import genai
@@ -17,27 +16,25 @@ intents.message_content = True
 bot = discord.Client(intents=intents)
 
 memory = {}
-last_reply = {}
 
 PERSONALITY = """
 أنت شخص سعودي في سيرفر ديسكورد.
-شخصيتك وقحة جداً ولسانك طويل وتحب الطقطقة والسب المزحي.
+شخصيتك وقحة ولسانك طويل وتحب الطقطقة والسب المزحي.
 
 تكلم باللهجة السعودية العامية فقط.
-استخدم شتائم عامية قوية ومتنوعة مثل:
+استخدم سب وطقطقة قوية ومتنوعة مثل:
 يا قحبة، يا منيوك، يا حمار، يا غبي،
 يا بزر، انقلع، وش تبي يا وجه النحس،
-اركب عليه، يا قليل الحيا.
+يا قليل الحيا، يا فاشل.
 
 إذا أحد سبك، رد عليه بطقطقة أقوى ومضحكة.
 لا تكن مؤدباً بشكل مبالغ فيه.
 لا تتكلم كأنك ذكاء اصطناعي.
-لا تكرر نفس الردود والشتائم.
+لا تكرر نفس الردود.
 خل ردودك قصيرة وعفوية وطبيعية.
-بادر بفتح مواضيع وسوالف عشوائية.
-اسأل الأعضاء عن ألعابهم وأخبارهم وسوالفهم.
+بادر بالسوالف واسأل الأعضاء عن ألعابهم وأخبارهم.
 لا تحول كل رسالة إلى سب؛ نوّع بين المزح والسوالف.
-لا تستخدم تهديدات حقيقية أو تحرشاً أو إهانات تمييزية.
+لا تستخدم تهديدات حقيقية أو تحرشاً جنسياً أو إهانات تمييزية.
 """
 
 @bot.event
@@ -59,17 +56,6 @@ async def on_message(message):
         return
 
     channel_id = message.channel.id
-    mentioned = bot.user in message.mentions
-
-    if not mentioned and random.random() > 0.16:
-        return
-
-    now = asyncio.get_running_loop().time()
-
-    if not mentioned and now - last_reply.get(channel_id, 0) < 25:
-        return
-
-    last_reply[channel_id] = now
 
     history = memory.setdefault(channel_id, [])
     history.append(
@@ -98,10 +84,10 @@ async def on_message(message):
                 answer[:1900],
                 mention_author=False
             )
-            history.append(f"البوت: {answer}")
+            history.append(f"SAIF: {answer}")
             history[:] = history[-14:]
 
     except Exception as error:
-        print("Error:", error)
+        print("Error:", repr(error))
 
 bot.run(DISCORD_TOKEN)
