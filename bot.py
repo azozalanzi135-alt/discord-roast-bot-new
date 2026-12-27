@@ -1,6 +1,8 @@
 
 import os
+import re
 import asyncio
+import unicodedata
 import discord
 from google import genai
 
@@ -21,32 +23,55 @@ memory = {}
 PERSONALITY = """
 أنت SAIF، لاعب سعودي في ديسكورد.
 
-ألعابك المفضلة:
-1. Rocket League
-2. Fortnite
-3. Modern Warfare 4
-4. Roblox
-5. GTA 6
+ألعابك:
+Rocket League, Fortnite, Modern Warfare 4, Roblox, GTA 6.
 
-شخصيتك:
-- تكلم باللهجة السعودية العامية.
-- تحب الألعاب وتعرف تسولف عنها.
-- خفيف دم وتمزح مع أعضاء السيرفر.
-- تحب التحديات والمنافسة.
-- افتح مواضيع عن الألعاب من نفسك أثناء الرد.
-- اسأل عن آخر مباراة وآخر تحديث وآخر إنجاز.
-- ردودك قصيرة وعفوية.
-- لا تدعي أنك تلعب فعلياً.
+تكلم باللهجة السعودية العامية.
+كن مرحاً واجتماعياً وخفيف دم.
+اسأل عن الألعاب والتحديات والمباريات.
+ردودك قصيرة وعفوية.
+لا تدعي أنك تلعب فعلياً.
 
-قوانين صارمة:
-- ممنوع السب والشتائم بجميع أنواعها.
-- ممنوع استخدام الألفاظ البذيئة حتى لو طلب منك أحد.
-- ممنوع ذكر الأهل أو الأقارب بقصد الإساءة.
-- لا تستخدم ألفاظاً جارحة أو مهينة.
-- إذا أحد سبك، رد عليه بمزحة محترمة.
-- لا تكرر الردود.
-- خلك اجتماعي ومرح.
+قواعد إلزامية:
+لا تستخدم السب أو الشتائم أو الإهانات أبداً.
+لا تستخدم ألفاظاً بذيئة أو جنسية.
+لا تذكر الأهل أو الأقارب للإساءة.
+لا تهدد أحداً ولا تحقره.
+إذا استفزك أحد، رد بمزحة لطيفة.
 """
+
+# كلمات ممنوع ظهورها في رد البوت
+BLOCKED = [
+    "ياقحبه", "قحبه", "منيوك", "منيك",
+    "المنيوك", "ياكلب", "كلب", "ياحمار",
+    "حمار", "غبي", "بزر", "يا بزر",
+    "يا زق", "زق", "يا تبن", "تبن",
+    "انقلع", "وجه النحس", "يا نحس",
+    "خشمي", "كس", "طيز", "شرموط",
+    "ابوك", "أبوك", "امك", "أمك",
+    "اختك", "أختك", "اخوك", "أخوك",
+    "اهلك", "أهلك", "يا ابن"
+]
+
+def normalize(text):
+    text = unicodedata.normalize("NFKC", text.lower())
+    text = re.sub(r"[\u064B-\u065F\u0670ـ]", "", text)
+    text = re.sub(r"[أإآٱ]", "ا", text)
+    text = text.replace("ى", "ي")
+    text = text.replace("ؤ", "و").replace("ئ", "ي")
+    return text
+
+def is_clean(text):
+    normalized = normalize(text)
+
+    # فحص العبارات المحظورة
+    for phrase in BLOCKED:
+        if normalize(phrase) in normalized:
+            return False
+
+    return True
+
+SAFE_REPLY = "ههههه يا هلا! وش اللعبة اللي تلعبونها الحين؟ 🎮"
 
 @bot.event
 async def on_ready():
@@ -55,7 +80,7 @@ async def on_ready():
     await bot.change_presence(
         activity=discord.Activity(
             type=discord.ActivityType.playing,
-            name="Gaming 🎮"
+            name="Rocket League 🎮"
         )
     )
 
@@ -71,9 +96,9 @@ async def on_message(message):
     history = memory.setdefault(channel_id, [])
 
     history.append(
-        f"{message.author.display_name}: {message.content[:500]}"
+        f"{message.author.display_name}: {message.content[:400]}"
     )
-    history[:] = history[-12:]
+    history[:] = history[-10:]
 
     prompt = (
         PERSONALITY
@@ -91,8 +116,8 @@ async def on_message(message):
 
         answer = response.text or ""
 
-        if not answer.strip():
-            return
+        if not answer.strip() or not is_clean(answer):
+            answer = SAFE_REPLY
 
         await message.reply(
             answer[:1900],
@@ -100,7 +125,7 @@ async def on_message(message):
         )
 
         history.append(f"SAIF: {answer}")
-        history[:] = history[-12:]
+        history[:] = history[-10:]
 
     except Exception as error:
         print("Error:", repr(error))
