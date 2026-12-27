@@ -22,18 +22,17 @@ REPLIES = [
     "أنا معكم، وش السالفة؟",
     "يلا عطونا علوم القيمز 🎮",
     "مين فاز آخر مباراة؟",
-    "وش أفضل لعبة عندكم حالياً؟"
+    "وش أفضل لعبة عندكم حالياً؟",
+    "يا ساتر وش هاللعب 😂",
+    "أحد يدخل معي قيم؟",
+    "وين المحترفين اليوم؟ 🔥"
 ]
 
 @bot.event
 async def on_ready():
     print(f"SAIF ONLINE: {bot.user}")
-
     await bot.change_presence(
-        activity=discord.Activity(
-            type=discord.ActivityType.playing,
-            name="Gaming 🎮"
-        )
+        activity=discord.Game(name="Gaming 🎮")
     )
 
 @bot.event
@@ -45,10 +44,6 @@ async def on_message(message):
         return
 
     answer = random.choice(REPLIES)
-
-    await message.reply(
-        answer,
-        mention_author=False
-    )
+    await message.reply(answer, mention_author=False)
 
 bot.run(DISCORD_TOKEN)
