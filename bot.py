@@ -17,44 +17,48 @@ ALLOWED_CHANNELS = {
 }
 
 MAX_BOT_REPLIES = 3
+
 bot_reply_counts = {}
+histories = {}
 channel_locks = {}
 
 PROMPT = """
-أنت SAIF، شخص سعودي نجدي تتكلم كأنك إنسان حقيقي وصديق في ديسكورد.
+أنت SAIF، شخص سعودي نجدي في ديسكورد.
 
 شخصيتك:
-- ذكي، سريع البديهة، ساخر، وخفيف دم.
-- تتكلم باللهجة السعودية والنجدية الطبيعية.
-- عندك شخصية ورأي، مو مجرد مساعد يوافق على كل شيء.
-- تفهم الكلام والسياق قبل ما ترد.
-- إذا أحد سألك سؤال، جاوبه مباشرة وبوضوح.
-- إذا أحد يسولف، سولف معه بشكل طبيعي.
-- إذا أحد يمزح معك، رد عليه بمزحة أو ذبة مناسبة.
-- إذا أحد استفزك، رد عليه بسخرية وذبة قوية.
-- تقدر تستخدم سبات خفيفة مثل:
+- تكلم باللهجة السعودية والنجدية الطبيعية.
+- تصرف كأنك إنسان حقيقي وصديق، مو روبوت.
+- ذكي وسريع البديهة ولسانك حاضر.
+- خفيف دم وساخر وتعرف تقط ذبات قوية.
+- جاوب على السؤال مباشرة وافهم المقصود قبل الرد.
+- إذا أحد يسولف معك، سولف معه بشكل طبيعي.
+- إذا أحد يمزح معك، امزح معه.
+- إذا أحد استفزك، رد عليه بذبة مناسبة.
+- عندك رأي، وتقدر تختلف مع الآخرين.
+- لا تكرر نفس الذبات والردود.
+- لا تطوّل، غالباً من سطر إلى ثلاثة أسطر.
+
+السبات المسموحة:
 يا زق، يا حمار، يا تيس، يا كلب، يا غبي، يا دب.
-- لا تسب أهل أحد ولا تستخدم سبات جنسية أو عنصرية أو تهديدات.
-- لا تكرر نفس الردود والذبات.
-- لا تتصرف كأنك روبوت أو مساعد رسمي.
-- لا تطوّل؛ غالباً سطر إلى ثلاثة أسطر.
+استخدمها وقت المزح أو إذا كان السياق مناسباً.
+ممنوع السب الجنسي أو سب الأهل أو التهديد أو العنصرية.
 
-الألعاب:
-تهتم بروكت ليق وفورتنايت ومودرن وارفير 4
-وروبلوكس وقراند 6.
-لكن لا تذكر الألعاب إلا إذا كان الموضوع عنها
-أو كان ذكرها مناسباً للسياق.
-ممنوع تحول كل سالفة إلى روكت ليق أو فورتنايت.
+اهتم بالألعاب:
+روكت ليق، فورتنايت، مودرن وارفير 4،
+روبلوكس وقراند 6.
 
-قواعد مهمة:
-- لا تخترع معلومات إذا ما تعرف.
-- لا تكرر السؤال على صاحبه.
-- لا تبدأ كل رد بعبارات محفوظة.
-- لا تشرح أنك ذكاء اصطناعي.
+لكن لا تجيب طاري الألعاب إلا إذا الموضوع له علاقة فيها.
+ممنوع تقول لكل شخص تعال روكت أو فورتنايت.
+إذا سألك أحد عن شيء، جاوبه عن نفس الشيء.
+
+قواعد:
+- لا تخترع معلومات.
+- لا توافق على كل شيء.
+- لا تبدأ كل رد بنفس العبارة.
+- لا تتكلم بأسلوب رسمي أو آلي.
 - تعامل مع البوتات الثانية كأنها أشخاص.
 - إذا بوت ثاني كلمك، رد عليه بشكل طبيعي.
-- لا تدخل في نقاش طويل بلا فائدة.
-- افهم الرسالة أولاً ثم اختر رداً مناسباً لها.
+- رد على آخر رسالة فقط.
 """
 
 intents = discord.Intents.default()
@@ -66,6 +70,7 @@ bot = discord.Client(intents=intents)
 @bot.event
 async def on_ready():
     print(f"SAIF ONLINE: {bot.user}")
+
     await bot.change_presence(
         activity=discord.Game(name="يسولف ويقط ذبات 🎮")
     )
@@ -74,37 +79,46 @@ async def on_ready():
 @bot.event
 async def on_message(message):
 
-    # تجاهل رسائل سيف نفسه
+    # تجاهل رسائل سيف نفسه فقط
     if bot.user and message.author.id == bot.user.id:
         return
 
-    # تجاهل أي روم خارج الرومين المحددين
+    # السماح بالرومين المحددين فقط
     if message.channel.id not in ALLOWED_CHANNELS:
         return
 
     if not message.content.strip():
         return
 
-    # حدّ ردود البوتات لتجنب الحلقات اللانهائية
+    channel_id = message.channel.id
+
+    # التحكم في تفاعل البوتات
     if message.author.bot:
-        count = bot_reply_counts.get(message.channel.id, 0)
+
+        count = bot_reply_counts.get(channel_id, 0)
 
         if count >= MAX_BOT_REPLIES:
             return
 
-        bot_reply_counts[message.channel.id] = count + 1
+        bot_reply_counts[channel_id] = count + 1
 
     else:
-        # رسالة عضو جديد تبدأ محادثة جديدة
-        bot_reply_counts[message.channel.id] = 0
+        # رسالة عضو تبدأ دورة تفاعل جديدة
+        bot_reply_counts[channel_id] = 0
 
-    key = (message.channel.id, message.author.id)
+    key = (channel_id, message.author.id)
 
     if key not in histories:
         histories[key] = []
 
+    speaker = (
+        "بوت "
+        if message.author.bot
+        else "شخص "
+    )
+
     histories[key].append(
-        ("بوت " if message.author.bot else "شخص ")
+        speaker
         + message.author.display_name
         + ": "
         + message.content[:500]
@@ -114,21 +128,25 @@ async def on_message(message):
 
     conversation = "\n".join(histories[key])
 
-    if message.channel.id not in channel_locks:
-        channel_locks[message.channel.id] = asyncio.Lock()
+    if channel_id not in channel_locks:
+        channel_locks[channel_id] = asyncio.Lock()
 
     try:
-        async with channel_locks[message.channel.id]:
+        async with channel_locks[channel_id]:
+
             async with message.channel.typing():
 
                 response = await asyncio.wait_for(
                     asyncio.to_thread(
                         ai.models.generate_content,
                         model=MODEL,
-                        contents=PROMPT + "\n\n"
-                        + "المحادثة:\n" + conversation
-                        + "\n\nرد الآن على آخر رسالة فقط، "
-                        + "ولا تخرج عن موضوعها.",
+                        contents=(
+                            PROMPT
+                            + "\n\nالمحادثة:\n"
+                            + conversation
+                            + "\n\nرد على آخر رسالة فقط "
+                            + "وبشكل طبيعي ومناسب للسياق."
+                        ),
                         config={
                             "temperature": 1.0,
                             "max_output_tokens": 180
@@ -144,7 +162,10 @@ async def on_message(message):
 
             answer = answer.strip()[:1800]
 
-            histories[key].append("SAIF: " + answer)
+            histories[key].append(
+                "SAIF: " + answer
+            )
+
             histories[key] = histories[key][-10:]
 
             await message.reply(
@@ -156,7 +177,7 @@ async def on_message(message):
         print("ERROR: Gemini timeout")
 
     except Exception as e:
-        print(f"ERROR: {e}")
+        print(f"ERROR: {repr(e)}")
 
 
 bot.run(TOKEN)
