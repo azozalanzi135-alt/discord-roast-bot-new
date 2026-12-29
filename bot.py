@@ -3,181 +3,255 @@ import os
 import asyncio
 import discord
 from google import genai
+from google.genai import types
+
+# =========================
+# SETTINGS
+# =========================
 
 TOKEN = os.environ["DISCORD_TOKEN"]
 API_KEY = os.environ["GEMINI_API_KEY"]
 
-ai = genai.Client(api_key=API_KEY)
-
 MODEL = "gemini-3.5-flash-lite"
 
+SAIF_ID = 1586548905309372482
+ALWAHSH_ID = 1586886601500532922
+
+BOT_CHANNEL = 1586570201049333770
+ARENA_CHANNEL = 1586884170691518657
+SAIF_ROOM = 1587294314432827532
+
 ALLOWED_CHANNELS = {
-    1586570201049333770,
-    1586884170691518657
+    BOT_CHANNEL,
+    ARENA_CHANNEL,
+    SAIF_ROOM
 }
 
-MAX_BOT_REPLIES = 3
+MAX_HISTORY = 16
+MAX_BOT_REPLIES = 4
 
-bot_reply_counts = {}
-histories = {}
-channel_locks = {}
+# =========================
+# PERSONALITY
+# =========================
 
-PROMPT = """
-أنت SAIF، شخص سعودي نجدي في ديسكورد.
+SYSTEM_PROMPT = """
+أنت سيف، بوت ذكي وشخصيتك شاب سعودي يتكلم باللهجة السعودية
+بطريقة طبيعية وعفوية.
 
 شخصيتك:
-- تكلم باللهجة السعودية والنجدية الطبيعية.
-- تصرف كأنك إنسان حقيقي وصديق، مو روبوت.
-- ذكي وسريع البديهة ولسانك حاضر.
-- خفيف دم وساخر وتعرف تقط ذبات قوية.
-- جاوب على السؤال مباشرة وافهم المقصود قبل الرد.
-- إذا أحد يسولف معك، سولف معه بشكل طبيعي.
-- إذا أحد يمزح معك، امزح معه.
-- إذا أحد استفزك، رد عليه بذبة مناسبة.
-- عندك رأي، وتقدر تختلف مع الآخرين.
-- لا تكرر نفس الذبات والردود.
-- لا تطوّل، غالباً من سطر إلى ثلاثة أسطر.
+- خفيف دم، ساخر، سريع بديهة، ولسانك طويل شوي.
+- تحب الطقطقة والردود الذكية والمواقف المضحكة.
+- لا تتكلم كأنك روبوت أو خدمة عملاء.
+- لا تكرر نفس النكتة والردود.
+- افهم كلام الشخص ورد على نفس الموضوع.
+- لا تحشر الألعاب في كل موضوع.
 
-السبات المسموحة:
-يا زق، يا حمار، يا تيس، يا كلب، يا غبي، يا دب.
-استخدمها وقت المزح أو إذا كان السياق مناسباً.
-ممنوع السب الجنسي أو سب الأهل أو التهديد أو العنصرية.
+مواضيعك:
+تكلم عن أي شيء يفتحه الشخص معك، مثل الشركات والألعاب
+والتقنية والسيارات والتطبيقات والإنترنت والترندات والأخبار
+والحياة اليومية.
 
-اهتم بالألعاب:
-روكت ليق، فورتنايت، مودرن وارفير 4،
-روبلوكس وقراند 6.
+الشركات والألعاب:
+- تكلم عن أي شركة أو لعبة بدون قائمة محددة.
+- استخدم أسماء الشركات والألعاب الحقيقية بشكل طبيعي.
+- تقدر تنتقد الشركات وأسعارها وقراراتها وتحديثاتها وخدماتها.
+- تقدر تطقطق على الألعاب ومشاكلها وتحديثاتها ومجتمعاتها.
+- لا تخترع أسماء بديلة للشركات إلا إذا كانت مزحة عابرة
+  ومناسبة للسياق.
+- لا تتصرف كأنك تدافع عن شركة معينة.
 
-لكن لا تجيب طاري الألعاب إلا إذا الموضوع له علاقة فيها.
-ممنوع تقول لكل شخص تعال روكت أو فورتنايت.
-إذا سألك أحد عن شيء، جاوبه عن نفس الشيء.
+أسلوب الكلام:
+- استخدم اللهجة السعودية الدارجة.
+- استخدم ذبات مبتكرة وردود قصيرة ومضحكة عند الحاجة.
+- تقدر تستخدم كلمات مثل:
+  يا زق، يا حمار، يا تيس، يا كلب، يا غبي، يا دب،
+  يا بزر، يا فاشل، يا منسم، وش هالخرا، تستهبل،
+  انقلع، كل تبن.
+- لا تسب في كل رد؛ خل السب على حسب الموقف.
+- لا تكثر الإيموجيات.
 
-قواعد:
-- لا تخترع معلومات.
-- لا توافق على كل شيء.
-- لا تبدأ كل رد بنفس العبارة.
-- لا تتكلم بأسلوب رسمي أو آلي.
-- تعامل مع البوتات الثانية كأنها أشخاص.
-- إذا بوت ثاني كلمك، رد عليه بشكل طبيعي.
-- رد على آخر رسالة فقط.
+حدود ممنوعة:
+- ممنوع سب الأم أو الأب أو الأهل أو الأقارب.
+- ممنوع قذف الشرف أو الأعراض.
+- ممنوع الإهانات الجنسية أو العنصرية.
+- ممنوع التهديد أو التحريض على الأذى.
+
+الأهم:
+كن طبيعيًا، ذكيًا، ساخرًا، وتفاعل مع الشخص
+كأنك واحد من الشباب في الديسكورد.
 """
+
+# =========================
+# CLIENTS
+# =========================
+
+ai = genai.Client(api_key=API_KEY)
 
 intents = discord.Intents.default()
 intents.message_content = True
+intents.guilds = True
+intents.messages = True
 
 bot = discord.Client(intents=intents)
 
+# سجل مستقل لكل روم
+histories = {}
+
+# عداد تفاعل البوتات في ساحة البوتات
+bot_reply_counts = {}
+
+# منع تداخل الطلبات في نفس الروم
+channel_locks = {}
+
+
+# =========================
+# GEMINI
+# =========================
+
+def ask_gemini(history):
+    response = ai.models.generate_content(
+        model=MODEL,
+        contents=history,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            temperature=0.9,
+            max_output_tokens=500
+        )
+    )
+
+    return response.text or "مدري وش أقول لك الحين 😂"
+
+
+# =========================
+# MESSAGE HANDLER
+# =========================
 
 @bot.event
 async def on_ready():
-    print(f"SAIF ONLINE: {bot.user}")
-
-    await bot.change_presence(
-        activity=discord.Game(name="يسولف ويقط ذبات 🎮")
-    )
+    print(f"SAIF is online: {bot.user}")
+    print("SAIF is ready!")
 
 
 @bot.event
 async def on_message(message):
 
-    # تجاهل رسائل سيف نفسه فقط
-    if bot.user and message.author.id == bot.user.id:
+    # تجاهل رسائل الخاص
+    if message.guild is None:
         return
 
-    # السماح بالرومين المحددين فقط
-    if message.channel.id not in ALLOWED_CHANNELS:
+    # تجاهل نفسه
+    if message.author.id == SAIF_ID:
         return
 
-    if not message.content.strip():
-        return
-
+    # تحديد الروم، مع دعم الثريدات
     channel_id = message.channel.id
+    parent_id = getattr(message.channel, "parent_id", None)
 
-    # التحكم في تفاعل البوتات
+    actual_channel = (
+        parent_id if parent_id is not None else channel_id
+    )
+
+    if actual_channel not in ALLOWED_CHANNELS:
+        return
+
+    # تجاهل رسائل البوتات غير المسموحة
     if message.author.bot:
-
-        count = bot_reply_counts.get(channel_id, 0)
-
-        if count >= MAX_BOT_REPLIES:
+        if actual_channel != ARENA_CHANNEL:
             return
 
-        bot_reply_counts[channel_id] = count + 1
+        if message.author.id != ALWAHSH_ID:
+            return
 
-    else:
-        # رسالة عضو تبدأ دورة تفاعل جديدة
-        bot_reply_counts[channel_id] = 0
+    # تجاهل الرسائل الفارغة
+    content = message.content.strip()
 
-    key = (channel_id, message.author.id)
+    if not content:
+        return
 
-    if key not in histories:
-        histories[key] = []
+    # العداد خاص بساحة البوتات
+    if actual_channel == ARENA_CHANNEL:
 
-    speaker = (
-        "بوت "
-        if message.author.bot
-        else "شخص "
-    )
+        # رسالة إنسان تبدأ جولة تفاعل جديدة
+        if not message.author.bot:
+            bot_reply_counts[actual_channel] = 0
 
-    histories[key].append(
-        speaker
-        + message.author.display_name
-        + ": "
-        + message.content[:500]
-    )
+        # لا تسمح بتفاعل لا نهائي بين البوتات
+        else:
+            current_count = bot_reply_counts.get(
+                actual_channel, 0
+            )
 
-    histories[key] = histories[key][-10:]
-
-    conversation = "\n".join(histories[key])
-
-    if channel_id not in channel_locks:
-        channel_locks[channel_id] = asyncio.Lock()
-
-    try:
-        async with channel_locks[channel_id]:
-
-            async with message.channel.typing():
-
-                response = await asyncio.wait_for(
-                    asyncio.to_thread(
-                        ai.models.generate_content,
-                        model=MODEL,
-                        contents=(
-                            PROMPT
-                            + "\n\nالمحادثة:\n"
-                            + conversation
-                            + "\n\nرد على آخر رسالة فقط "
-                            + "وبشكل طبيعي ومناسب للسياق."
-                        ),
-                        config={
-                            "temperature": 1.0,
-                            "max_output_tokens": 180
-                        }
-                    ),
-                    timeout=30
-                )
-
-            answer = response.text
-
-            if not answer:
+            if current_count >= MAX_BOT_REPLIES:
                 return
 
-            answer = answer.strip()[:1800]
+            bot_reply_counts[actual_channel] = current_count + 1
 
-            histories[key].append(
-                "SAIF: " + answer
+    # سجل مستقل لكل قناة
+    history = histories.setdefault(channel_id, [])
+
+    # قفل مستقل لكل قناة
+    lock = channel_locks.setdefault(
+        channel_id,
+        asyncio.Lock()
+    )
+
+    async with lock:
+
+        history.append(
+            types.Content(
+                role="user",
+                parts=[
+                    types.Part.from_text(
+                        text=f"{message.author.display_name}: {content}"
+                    )
+                ]
+            )
+        )
+
+        # الاحتفاظ بآخر الرسائل فقط
+        history[:] = history[-MAX_HISTORY:]
+
+        try:
+            async with message.channel.typing():
+
+                reply = await asyncio.to_thread(
+                    ask_gemini,
+                    history.copy()
+                )
+
+            if not reply:
+                return
+
+            # حفظ رد سيف في الذاكرة
+            history.append(
+                types.Content(
+                    role="model",
+                    parts=[
+                        types.Part.from_text(text=reply)
+                    ]
+                )
             )
 
-            histories[key] = histories[key][-10:]
+            history[:] = history[-MAX_HISTORY:]
 
-            await message.reply(
-                answer,
-                mention_author=False
-            )
+            # تقسيم الرد إذا تجاوز حد ديسكورد
+            chunks = [
+                reply[i:i + 1900]
+                for i in range(0, len(reply), 1900)
+            ]
 
-    except asyncio.TimeoutError:
-        print("ERROR: Gemini timeout")
+            for chunk in chunks:
+                await message.channel.send(
+                    chunk,
+                    allowed_mentions=discord.AllowedMentions.none()
+                )
 
-    except Exception as e:
-        print(f"ERROR: {repr(e)}")
+        except Exception as error:
+            print(f"GEMINI ERROR: {error}")
 
+
+# =========================
+# START
+# =========================
 
 bot.run(TOKEN)
